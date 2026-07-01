@@ -1,0 +1,728 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Talking Wall · Throne and Liberty</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2430;
+    --border: #2a3340;
+    --text: #e6edf3;
+    --muted: #8b97a7;
+    --accent: #4aa3ff;
+    --correct: #2f81f7;
+    --wrong: #f85149;
+    --gold: #e3b341;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #16202e 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header.title {
+    position: relative;
+    text-align: center;
+    margin-bottom: 24px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    padding: 48px 20px;
+    background-image:
+      linear-gradient(180deg, rgba(13,17,23,.55) 0%, rgba(13,17,23,.78) 70%, rgba(13,17,23,.95) 100%),
+      url("talking-wall.png");
+    background-size: cover;
+    background-position: center 30%;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  header.title h1 {
+    margin: 0 0 6px;
+    font-size: 32px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 2px 12px rgba(0,0,0,.7);
+    background: linear-gradient(90deg, #7ec8ff, #e3b341);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header.title p { margin: 0; color: #c4cedb; font-size: 14px; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .card h2 {
+    margin: 0 0 16px;
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  input[type="datetime-local"], input[type="search"] {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    outline: none;
+    width: 100%;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color .15s, background .15s;
+  }
+  button:hover { border-color: var(--accent); background: #223044; }
+  .field { flex: 1 1 240px; }
+  .interval-note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+  .spawns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  @media (max-width: 560px) { .spawns { grid-template-columns: 1fr; } }
+  .spawn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    position: relative;
+    transition: border-color .15s, transform .05s;
+  }
+  .spawn:hover { border-color: var(--accent); }
+  .spawn:active { transform: scale(0.99); }
+  .spawn .when-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .spawn .abs { font-size: 18px; font-weight: 600; margin: 6px 0 2px; }
+  .spawn .rel { font-size: 13px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .spawn .copy-hint { font-size: 11px; color: var(--muted); margin-top: 8px; display: flex; align-items: center; gap: 5px; }
+  .spawn:hover .copy-hint { color: var(--accent); }
+  .spawn.next { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(227,179,65,.25) inset; }
+  .spawn.next:hover { border-color: var(--accent); }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(20px);
+    background: #1f6feb;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .search-stats { color: var(--muted); font-size: 13px; margin: 12px 2px 4px; }
+  .qlist {
+    max-height: 60vh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: #3a4757 transparent;
+  }
+  .qlist::-webkit-scrollbar { width: 10px; }
+  .qlist::-webkit-scrollbar-track { background: transparent; }
+  .qlist::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #3a4757, #2a3340);
+    border: 2px solid var(--panel);
+    border-radius: 8px;
+  }
+  .qlist::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #4a93e6, #2f81f7);
+  }
+  .qitem {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .qitem:last-child { border-bottom: none; }
+  .qitem:hover { background: var(--panel-2); }
+  .badge { flex: 0 0 auto; margin-top: 1px; font-size: 16px; line-height: 1.2; }
+  .badge.ok { color: var(--correct); }
+  .badge.no { color: var(--wrong); }
+  .qtext { flex: 1; }
+  .ans { font-size: 12px; color: var(--muted); margin-left: 8px; }
+  .ans.ok { color: var(--correct); }
+  .ans.no { color: var(--wrong); }
+  .empty { padding: 24px; text-align: center; color: var(--muted); }
+  mark { background: rgba(227,179,65,.35); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .legend { display: flex; gap: 18px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="title">
+    <h1>Talking Wall Tracker</h1>
+    <p>Throne and Liberty · spawns every 3h 17m · answer all 3 correctly for the reward</p>
+  </header>
+
+  <section class="card">
+    <h2><span class="dot"></span>Next Spawns</h2>
+    <div class="row">
+      <div class="field">
+        <label for="lastSpawn">When did the last Talking Wall spawn?</label>
+        <input type="datetime-local" id="lastSpawn" />
+      </div>
+      <button id="nowBtn" title="Set to current time">Set to now</button>
+    </div>
+    <div class="interval-note">Interval: 3 hours 17 minutes (197 minutes). Times shown in your local timezone.</div>
+    <div class="spawns" id="spawns"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot"></span>Question Finder</h2>
+    <input type="search" id="search" placeholder="Type to filter questions (e.g. Bellandir, Nix, dwarf)…" autocomplete="off" />
+    <div class="legend">
+      <span><span class="badge ok">&#9679;</span> Correct</span>
+      <span><span class="badge no">&#10007;</span> Not correct</span>
+    </div>
+    <div class="search-stats" id="stats"></div>
+    <div class="qlist" id="qlist"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="csvdata" type="text/plain">Question,Answer
+The Snow Fiends are demons that appear in the Scar of Sacrifice. Correct?,Correct
+The Frozen Nightlands of Nix are home to packs of werewolves. Correct?,Correct
+Vulcanus is a variant created by combining a Snowfield Gorilla and an Acid Beetle. Correct?,Correct
+There is no Arkeum Legion in Nix. Correct?,Correct
+"In the aftermath of the ancient war between the elves and the giants, a rift to Diabolica opened in Nix. Correct?",Correct
+The coldest place in Nix is Shemir's Tower. Correct?,Correct
+Nix has a special method of travel called the Auroral Path. Correct?,Correct
+The Frost Crone in the Scar of Sacrifice was originally a wizard dispatched to Nix for a greater cause. Correct?,Correct
+Masarax wears a red mask. Correct?,Correct
+"Kaylle Noctus is the only younger brother of Cerise Noctus, the Border Zone Vigilante Leader. Correct?",Correct
+Kaylle Noctus is at the Border Zone. Correct?,Correct
+Tumgir was the Brave Giant who created mechanical soldiers and the Ember Giant during the ancient tribal war. Correct?,Correct
+Cerise Noctus is the Nix Border Zone Vigilante Leader. Correct?,Correct
+The Blacksword Company Captain is in the Entropic Tundra of Nix. Correct?,Correct
+The Blacksword Company Captain is looking for capable underlings. Correct?,Correct
+The Border Zone of Nix can endure the bitter cold thanks to the manastone at its center. Correct?,Correct
+The Auroral Path is called that because the stars appear to flow like a river. Correct?,Correct
+"Sylaveth was sealed by Einar, the Creator God. Correct?",Correct
+The Star Fragments of Sylaveth were originally one. Correct?,Correct
+"The tribes that fought against the giants in the ancient tribal war were humans, orcs, elves, and goblins. Correct?",Correct
+The war between elves and humans began when humans pursued forbidden magic. Correct?,Correct
+Archwizard Sion Tegeroth ended the elf-human war. Correct?,Correct
+"Deluzhnoa used the heart of Quietis to defeat the enemy, but was consumed by its power. Correct?",Correct
+Hale Verpheus is the first Archwizard of Venelux. Correct?,Correct
+"After the Temple of Light was destroyed, it came to be known as the Temple of Deluzhnoa. Correct?",Correct
+Kazar's Arkeum Legion invaded Whisp Island to obtain Star Fragments. Correct?,Correct
+The heart of Quietis was originally kept by the elves in the Temple of Light. Correct?,Correct
+The element of water resonates with Deluzhnoa. Correct?,Correct
+Ruffello's bracelets originally belonged to comrades who fell in battle ten years ago. Correct?,Correct
+Kazar sent Calanthia and the orc legion to invade Whisp Island in pursuit of Star Fragments. Correct?,Correct
+The elves once gifted language and magic to humans. Correct?,Correct
+An Abyssal Meteor rose from the Talandre seabed. Correct?,Correct
+"The Great Sage Tree, the world tree of the elves, is dying because of the red fog. Correct?",Correct
+The Guardians' Tomb holds the relics of the seven wizards who sealed Deluzhnoa. Correct?,Correct
+Yann Junath took in orphans who bore Star Fragments on Whisp Island. Correct?,Correct
+The reason the Arkeum Legion tried to steal the power of the Star Fragment from the children was to use it as a tool of war. Correct?,Correct
+Sea turtles breathe outside of water. Correct?,Correct
+Sea turtles are reptiles. Correct?,Correct
+The former name of the Shattered Temple in Laslan is the Temple of Light. Correct?,Correct
+The desert of Stonegard was created by the cursed rain brought down by Skultus. Correct?,Correct
+The Sanctum of Desire is located in the Manawastes. Correct?,Correct
+Whisp Island is a sacred island protected by the World Tree Whisperion. Correct?,Correct
+Talandre is a region famous for the Breezeline. Correct?,Correct
+There is a passage to the Port from Stonegard Castle. Correct?,Correct
+Most of the mines in Talandre are currently occupied by the Black Anvil Dwarves. Correct?,Correct
+The Ruins of Turayne were originally a thriving commercial district. Correct?,Correct
+"The rumors of a little monster in the Swamp of Silence were actually about Giselle, a mutated girl. Correct?",Correct
+The Holy Tree's Sanctuary is the inner world of the Great Sage Tree. Correct?,Correct
+The name of the ship that travels between Kastleton and Vienta Port is the Marind. Correct?,Correct
+The name of the sundries merchant in Vienta Village is Deborah. Correct?,Correct
+The Aethersuit is a device used to rapidly descend from the Aetherion to the ground. Correct?,Correct
+Martinay Casill is Adriana Casill's younger sister. Correct?,Correct
+The temple built by the lycanthropes of Nix is on the opposite side of the waterfall in the Frozen Nightlands. Correct?,Correct
+"\""Tumgir,\"" who fell in Tumgir's Grave, is the name of a giant golem. Correct?",Not correct
+The reason Nix froze over was because of a dragon's breath. Correct?,Not correct
+Fellinex is a war golem created by Tumgir. Correct?,Not correct
+Only humans live in the Border Zone of Nix. Correct?,Not correct
+Shemir was a dwarf wizard. Correct?,Not correct
+"After Shemir's sacrifice, Nix became a land of abundance. Correct?",Not correct
+Flamakan is the god of wind. Correct?,Not correct
+Einar is the god who governs both creation and destruction. Correct?,Not correct
+The Abyssal Meteor is a weapon of war made by the elves. Correct?,Not correct
+The Abyssal Meteor was split into three pieces and sealed away. Correct?,Not correct
+Theodor graduated top of Venelux Class 293. Correct?,Not correct
+The Crimson family was a peaceful farming family. Correct?,Not correct
+Reville Lupius is the third Elder of the Sylavean Order. Correct?,Not correct
+"When Deluzhnoa went berserk, Hale Verpheus immediately returned and sealed her. Correct?",Not correct
+Deluzhnoa's seal enforcement ritual requires relics containing the three prime elements. Correct?,Not correct
+It was Calanthia who banned the creation of guilds throughout Solisium. Correct?,Not correct
+The Abyssal Meteor is a weapon forged by condensing the hopes and joys of the dead. Correct?,Not correct
+Mushrooms are plants. Correct?,Not correct
+Mushrooms make their own nutrients through photosynthesis. Correct?,Not correct
+Whales are fish. Correct?,Not correct
+Coral is a plant. Correct?,Not correct
+A day is exactly 24 hours long. Correct?,Not correct
+Sound is faster than light. Correct?,Not correct
+Spiders are insects. Correct?,Not correct
+"Tomatoes are fruits, not vegetables. Correct?",Not correct
+Kastleton is where the Arkeum Legion resides. Correct?,Not correct
+The specialty of Vienta Village is oranges. Correct?,Not correct
+The Golden Hammer dwarves supply minerals to the Black Anvil dwarves. Correct?,Not correct
+There are only five ships in Kastleton Port. Correct?,Not correct
+A small island off the Laslan Coast is home to an enormous flock of sheep. Correct?,Not correct
+There is a crematorium in the Moonlight Desert region. Correct?,Not correct
+Nixian Berries grow in the Entropic Tundra. Correct?,Not correct
+The giants coexisted peacefully after defeating the dragon. Correct?,Not correct
+There's an area called the Golem Ruins in front of Stonegard Castle. Correct?,Not correct
+There is a broken statue of Kazar in the center of Kastleton. Correct?,Not correct
+"When you cook, you get a great success sometimes. Correct?",Correct
+A Guardian's Pledge is an object imbued with a Guardian through a special ceremony. Correct?,Correct
+The red fog originates from Abyssal Meteor fragments and causes mutations in living creatures. Correct?,Correct
+"When the red fog is condensed, it becomes red bitumen. Correct?",Correct
+Underlying principles of white magic and dark magic are the same. Correct?,Correct
+A Diston is a magical tool capable of storing magical energy and recording knowledge. Correct?,Correct
+The Sanctum of Desire is associated with the element of water. Correct?,Not correct
+The first Diston was named Stone-0. Correct?,Not correct
+There is a phenomenon called the Abyssal Contract that occurs in places dominated by darkness. Correct?,Correct
+Burning the herb called Crimosa causes an adverse reaction in demons. Correct?,Correct
+Crimosa's nickname is the Dragon's Tongue. Correct?,Not correct
+Lunar-0 has been storing information and prophecies from books in Venelux. Correct?,Correct
+Lunar-0 has Janice's deductive abilities programmed in as a magic schema. Correct?,Correct
+The Star-Born can be mentally connected to one another. Correct?,Correct
+"When the connection among the Star-Born grows stronger, even spacetime displacement can occur. Correct?",Correct
+Spirits arise from extreme elemental imbalances. Correct?,Correct
+"When Deluzhnoa's power erupts, Quietis's Demesne can completely freeze over. Correct?",Correct
+"According to Theodor's research records, Bladewind Flowers are needed to charge the Wind Relic. Correct?",Correct
+"Since many bees gather around Bladewind Flowers, you must put on some bee repellent before harvesting them. Correct?",Correct
+"In the Holy Tree's Sanctuary, it is the Twilight Flame that can burn the tree branches tainted by the red fog. Correct?",Correct
+A branch from the Lifebringer Tree is needed to grow a new tree branch in the Holy Tree's Sanctuary. Correct?,Correct
+One of the key materials for the Queen Bellandir luring device is a sharp armadillo scale. Correct?,Correct
+The presence of Mitrans means the Land of the Dead is being purified. Correct?,Correct
+Queen Bellandir is a giant sandworm in Stonegard. Correct?,Correct
+Queen Bellandir grew to that size naturally. Correct?,Not correct
+The largest basilisk in Stonegard is Chernobog. Correct?,Correct
+Lycans grow stronger near the moonstone during the Harvest Moon ritual. Correct?,Correct
+Each of the two heads of a Two-Headed Ogre has a brain. Correct?,Correct
+Adentus was created by Shadowmancers using corpses. Correct?,Not correct
+Lacune is the giant ant queen of Stonegard. Correct?,Correct
+Lacune was transformed by a power other than the Star Fragment of Sylaveth. Correct?,Not correct
+Skultus called Lacune the Desert Overlord. Correct?,Not correct
+"The Ant Nest is home to giant ants such as Soldier Ants, Explosive Ants, and Acid Ants. Correct?",Correct
+It was Belluatan who first enlarged the Ant Nest. Correct?,Not correct
+Queen Bellandir was originally nothing more than a small sandworm. Correct?,Correct
+The source of Queen Bellandir's power is a Diston. Correct?,Not correct
+Queen Bellandir has a tendency to be drawn to strong magical power. Correct?,Correct
+"When Roen was swallowed by Queen Bellandir, she transformed into a violet bird and escaped from within. Correct?",Correct
+Bee venom helps regulate the toxicity within mana. Correct?,Correct
+A contaminated beetle horn makes a tonic several times stronger than a regular horn. Correct?,Correct
+The Lycan Scout is an orc. Correct?,Not correct
+A sandworm's venom sac releases a signaling substance when it detects another creature's mana. Correct?,Correct
+The souls of dead elves wander the Forest of the Great Tree. Correct?,Correct
+The leader of the Arkeum Legion is Kazar. Correct?,Not correct
+"The leader of the Allied Resistance Forces, Captain DaVinci, is from the Arkeum Legion. Correct?",Not correct
+"Venelux is the center of magical academia, home to a repository of forbidden texts. Correct?",Correct
+The Lightbringer Society is a wizard organization that opposes dark magic. Correct?,Correct
+The Kowazan clan is an orc tribe. Correct?,Not correct
+The Akidu orcs are shadow orcs allied with the Arkeum Legion. Correct?,Correct
+The Fonos orcs believe they grow stronger through a ritual called the Festival of Fire. Correct?,Correct
+The Resistance used Laslan as a stepping stone to grow their power and liberate Stonegard. Correct?,Correct
+The Arkeum Legion is waging war across all of Solisium to obtain the Star Fragments of Sylaveth. Correct?,Correct
+The Akidu orcs abducted the Fonos orcs and turned them into shadow orcs. Correct?,Correct
+Arthur Talon was a loyal guild leader of the Resistance. Correct?,Not correct
+The Sandflame Bandits are outlaws of the Monolith Wastelands. Correct?,Correct
+The plan written on the kidnapping orders left by Arkeum was titled Calanthia's Plan. Correct?,Correct
+Resistance Contract Coins are only given to those who complete contracts. Correct?,Correct
+The Oath of the Resistance tablet contains a vow to stand and fight against the enemy. Correct?,Correct
+Junobote is the ninth Grand Elder of the Sylavean Order. Correct?,Correct
+Junobote offered one eye to Havres and gained forbidden knowledge. Correct?,Correct
+Havres is the Demon of Deceit. Correct?,Not correct
+"Six Shadowmancers summoned Risieth, and only one of them survived in the end. Correct?",Not correct
+The demon who stole Elleia's body is Havres. Correct?,Not correct
+The Grand Elder who brought the cursed rain upon Solisium is Ahzreil. Correct?,Not correct
+The sixth Grand Elder of the Sylavean Order is Ahzreil. Correct?,Correct
+Junobote summoned Havres in the Sanctum of Desire and then came outside. Correct?,Not correct
+"When Junobote summoned Havres, the resulting mana leak caused a mana frenzy in the Manawastes. Correct?",Correct
+There are three barrier magic circles set up in the Sanctum of Desire. Correct?,Not correct
+"On the day Junobote entered the sanctuary, the evil eye Malakar appeared and destroyed the barrier magic circle. Correct?",Correct
+Nirma was infused with the fire element during a Shadowmancer's experiment. Correct?,Not correct
+Nirma gained the power to summon tempests and lightning as a result of the experiment. Correct?,Correct
+"If no one is there to receive Nirma's electric sphere, it explodes on the ground and deals lethal damage. Correct?",Correct
+You can get Lime Powder by gathering Yellow Rock. Correct?,Not correct
+There are swamps among the Amitoi Expedition areas. Correct?,Not correct
+Clay is the son of the legendary Archwizard Janice Cartair. Correct?,Correct
+Lunar-0 is a Diston created by Janice Cartair during her studies at Venelux. Correct?,Correct
+"Clay, Roen, and Gerad Burnell are members of the Order of the Black Swan. Correct?",Not correct
+Calanthia is a wizard who uses only healing abilities. Correct?,Not correct
+Calanthia follows Reville Lupius because he took her in as a child. Correct?,Correct
+Kazar is a living human. Correct?,Not correct
+Captain DaVinci arrived in Laslan after Reville had banned guilds. Correct?,Correct
+Janice Cartair was the first female chancellor candidate of Venelux. Correct?,Correct
+Lavelle is the daughter of a human noble. Correct?,Not correct
+"Lavelle can replicate not only the appearance and voice, but even some of the target's abilities. Correct?",Correct
+Ezekiel was a Vampire from birth. Correct?,Not correct
+Tevent is a wraith that awakened in the Shattered Temple. Correct?,Not correct
+The one who created the barrier holding back Tevent was the Archwizard Janice. Correct?,Not correct
+Morokai's heart is hanging from his staff. Correct?,Correct
+Jacque Hander is the castellan of Stonegard. Correct?,Not correct
+Rutaine and Sophia lost their parents to Reville Lupius. Correct?,Correct
+"Sophia, Rutaine, and Robert were rescued by Captain DaVinci as children. Correct?",Correct
+Lazarus is the eldest son of the Crimson family and was lovers with Norn Bercant. Correct?,Correct
+Lazarus died of a hereditary disease that runs in his family. Correct?,Not correct
+Captain DaVinci's real name is DaVinci Aron. Correct?,Correct
+Captain DaVinci is from the Solisium army. Correct?,Not correct
+DaVinci first defeated the Arkeum alongside Lord Hobs in Kastleton at the southern tip of Laslan. Correct?,Correct
+Clay gave the graduation speech as the student representative at his Venelux graduation ceremony. Correct?,Not correct
+Clay was once abducted by the Arkeum. Correct?,Correct
+"When founding the Order of the Swan, Roen wanted a jet-black crow as the seal. Correct?",Correct
+Roen spread pure white wings and flew when escaping from Belphoret. Correct?,Not correct
+Roen has a special mark on her right hand. Correct?,Correct
+"Iska, whom Clay introduced to you, possesses the power of the Star Fragment. Correct?",Correct
+Iska came to Nix following Clay. Correct?,Correct
+The name of the Vampire Slayer and Ezekiel's master is Scarla. Correct?,Correct
+Ezekiel hunted vampires to the point of nearly driving them to extinction across the continent. Correct?,Correct
+"Baron Leonardas, the vampire who killed Scarla, has lived for a hundred years. Correct?",Not correct
+"Leonardas, the person you met in Vienta, was posing as a benevolent doctor. Correct?",Correct
+Doctor Leonardas of Vienta spread a fake plague to secure patients as sacrifices for the Blood Ritual. Correct?,Correct
+"The hideout of Vienta's doctor, Leonardas, was in an underground cave in Talandre. Correct?",Not correct
+Helpie is an Amitoi on Whisp Island. Correct?,Correct
+"Helpie's first owner was Diana, the Star-Born girl. Correct?",Correct
+Helpie fell into slumber beneath Whisperion after Diana passed away. Correct?,Correct
+Melvin is Theodor's apprentice and a prodigious wizard recognized even in Venelux. Correct?,Correct
+Melvin always speaks to his master Theodor with extreme politeness and respect. Correct?,Not correct
+Theodor was once imprisoned by the Wolpertingers. Correct?,Correct
+Theodor tried to repair the Lunar-Bell but ended up making it explode. Correct?,Correct
+Theodor always boasts that he was an Archwizard candidate in Venelux. Correct?,Correct
+Azra is an ambitious scholar with a great interest in money and fame. Correct?,Not correct
+Azra studied the red fog and created a bitumen purification device. Correct?,Correct
+The first gift Azra thought of giving Giselle was a camel. Correct?,Correct
+Giselle is a girl whose arm was mutated by the red fog. Correct?,Correct
+Giselle and Azra were close from the very beginning. Correct?,Not correct
+"Giselle lived with her grandmother, but her grandmother left and never came back. Correct?",Correct
+Giselle loved apricot pie the first time she tried it. Correct?,Correct
+Sophia always worries about Robert but hides her feelings. Correct?,Correct
+Sophia and Rutaine once fell into a spider den as children and were left dangling from spider webs. Correct?,Correct
+"It was Captain DaVinci, passing nearby, who first discovered the Sophia siblings in the spider den. Correct?",Not correct
+Robert calls himself a lone wolf. Correct?,Correct
+Robert lives with Sophia and Rutaine in the same house in Vienta Village. Correct?,Not correct
+Rutaine's Diston name is Lunar-17. Correct?,Correct
+"The Terrific Trio of the Resistance refers to Sophia, Rutaine, and Clay. Correct?",Not correct
+The Terrific Trio were gifted a flag that DaVinci used during his trainee days. Correct?,Correct
+Calanthia used the corpses from northern Laslan to create soldiers for the Arkeum Legion. Correct?,Correct
+Yann Junath was like a father to the children taken in on Whisp Island. Correct?,Correct
+Yann Junath survived the Kazar invasion unscathed. Correct?,Not correct
+Yann Junath is currently dead. Correct?,Correct
+Elleia was never possessed by a demon from start to finish. Correct?,Not correct
+The demon Risieth's goal was to find and kill Havres. Correct?,Correct
+Havres hid within the body of a young Resistance Soldier named Lukas. Correct?,Correct
+"Risieth and Havres were working together, collecting Star Fragments. Correct?",Not correct
+Minezerok is the first lich ever created. Correct?,Correct
+Minezerok collects animal souls to maintain its form. Correct?,Not correct
+Ahzreil destroyed the Temple of Light during Hale Verpheus's funeral. Correct?,Correct
+Chamir is a Resistance spy with the codename Canary. Correct?,Correct
+Chamir is currently disguised as a barber at the Black Anvil Dwarf outpost. Correct?,Not correct
+Chamir's signature menu includes Sandworm Larva Pudding and Quillix Duodenum Soup. Correct?,Correct
+Black Anvil Dwarf Commander Pakilo Naru's favorite food is spicy chicken. Correct?,Not correct
+"Bonia Naru, the daughter of Pakilo Naru, secretly maintained a contract with the Arkeum Legion. Correct?",Correct
+"After being abducted, Clay became a red fog test subject and briefly turned into a rampaging weapon. Correct?",Correct
+It was Theodor who completed the Purification Potion to save Clay. Correct?,Not correct
+Janice disguised herself as a dwarf when infiltrating the Black Anvil Forge. Correct?,Correct
+Morrin is a Wolpertinger and the gatekeeper of the Great Sage Tree in Talandre. Correct?,Correct
+Morrin calls humans tall-tingers. Correct?,Correct
+"Aramo is a Wolpertinger, a high-ranking elemental spirit that guards the World Tree in the Holy Tree's Sanctuary. Correct?",Correct
+Ordinary humans can freely enter the Holy Tree's Sanctuary. Correct?,Not correct
+"Ramsey Webster, a monk who serves Einar, says that mutant monsters were once human. Correct?",Correct
+Ramsey Webster's goal is to annihilate the mutant monsters with powerful destruction magic. Correct?,Not correct
+Marcia Richill is the captain of the Sandworm Raid Group. Correct?,Correct
+Glenn Richill lost both arms to Queen Bellandir. Correct?,Not correct
+"Even after death, Glenn Richill remained as a wandering spirit, worrying about his daughter Marcia. Correct?",Correct
+Porfos actually had a bright and cheerful personality when he was alive. Correct?,Correct
+The demon Blath guards Shaikal of Darkness in the Cursed Wasteland. Correct?,Correct
+Amitoi Solia has experience working at the royal castle. Correct?,Correct
+Ariella can morph into a giant orc. Correct?,Not correct
+The Lycan Scouts are guarding a monument stone related to the Moonlight Spell. Correct?,Correct
+Dwarf Henderson composed songs about his past adventures. Correct?,Correct
+The Golem's Heart is a device that holds the powerful force of a Star Fragment. Correct?,Correct
+There were ten shards of the Golem's Heart in total. Correct?,Not correct
+"Henderson's comrade, Sienna Parsons, is a Resistance wizard. Correct?",Correct
+"Henderson, Sienna Parsons, and Louie Hayson were comrades who completed many missions and adventures together. Correct?",Correct
+Janice Cartair vanished without a trace on the day of her inauguration as chancellor of Venelux. Correct?,Correct
+"Clay knew that his mother, Janice, disappeared because of the Chaos of Mana. Correct?",Correct
+The one who built the Golem Cart of Fortress Aron was the dwarf Bermetz. Correct?,Correct
+Remy was the son of Lazarus Crimson and Norn Bercant. Correct?,Correct
+"Hela injected Lazarus's soul into Remy, turning him into a massive vengeful spirit. Correct?",Correct
+"Remy, having become a wraith of Lazarus, obediently followed Hela's commands. Correct?",Not correct
+"When Norn's journal and Lazarus's Guardian's Pledge resonated and emitted light, Remy's curse was lifted. Correct?",Correct
+"After the curse was lifted, Remy became an adventurer, wandering the world. Correct?",Not correct
+Lazarus left a letter for Norn suggesting they secretly flee together. Correct?,Correct
+Lazarus and Norn tried to escape on a smuggling ship but ultimately failed. Correct?,Correct
+Berge is the Nightmare Herald of Arkeum who uses the power to petrify the Resistance. Correct?,Correct
+"When Kazar appeared through a massive portal at the Shattered Temple, Clay stayed behind alone to stop Kazar. Correct?",Correct
+Zaroth was the commander of the Arkeum Legion in Laslan. Correct?,Correct
+Paola is a wizard researching dimensional circles in Vienta Village. Correct?,Correct
+Gideon is the guard captain of Canina Village. Correct?,Correct
+Benny was once abducted by the Akidu orcs while disguised as an orc. Correct?,Correct
+Zarek was a loyal wizard of the Resistance. Correct?,Not correct
+"Baize, who asked for help collecting equipment lithographs, is a member of the Endless Collectors Association. Correct?",Correct
+Watch Captain Ruffello acts immediately when it involves the Arkeum. Correct?,Correct
+"Henson is a former watch captain with the nickname \""One-Eyed Hawk.\"" Correct?",Correct
+Josephine Craft is investigating Queen Bellandir. Correct?,Correct
+Marcia Richill gets along so well with her brother that they have never once fought. Correct?,Not correct
+Harden from Canina Village once went missing after being lured into the forest by a strange sound? Correct?,Correct
+Ashien has the power to paint images that allow travel through space. Correct?,Correct
+The thing on Emperfang's head is a crown made by orcs. Correct?,Not correct
+The Arkeum Legion morphs into various animals to infiltrate Laslan. Correct?,Correct
+The name of the Diston who relays information in front of the Milestone Stele is Lunar Crier. Correct?,Not correct
+All Storage Managers are dwarves. Correct?,Not correct
+"There is a pet cat next to Wilson, the Herbalist at Windhill Shores. Correct?",Not correct
+Roen only uses crossbows. Correct?,Not correct
+</script>
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Parse embedded CSV ----------
+  function parseCSV(raw) {
+    const out = [];
+    const lines = raw.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      if (i === 0 && /^question\s*,\s*answer$/i.test(line)) continue;
+      const cut = line.lastIndexOf(",");
+      if (cut === -1) continue;
+      let q = line.slice(0, cut).trim();
+      const a = line.slice(cut + 1).trim();
+      if (q.length >= 2 && q[0] === '"' && q[q.length - 1] === '"') {
+        q = q.slice(1, -1);
+      }
+      q = q.replace(/\\"/g, '"').replace(/""/g, '"');
+      const correct = /^correct$/i.test(a);
+      out.push({ q: q, correct: correct });
+    }
+    return out;
+  }
+
+  const DATA = parseCSV(document.getElementById("csvdata").textContent);
+
+  // ---------- Spawn timer ----------
+  const INTERVAL_MS = 197 * 60 * 1000; // 3h17m
+  const lastInput = document.getElementById("lastSpawn");
+  const nowBtn = document.getElementById("nowBtn");
+  const spawnsEl = document.getElementById("spawns");
+
+  function toLocalInputValue(d) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  function fmtAbs(d) {
+    return d.toLocaleString(undefined, {
+      weekday: "short", month: "short", day: "numeric",
+      hour: "numeric", minute: "2-digit"
+    });
+  }
+
+  function fmtCountdown(ms) {
+    if (ms < 0) ms = 0;
+    const total = Math.floor(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return (h > 0 ? h + "h " : "") + pad(m) + "m " + pad(s) + "s";
+  }
+
+  let renderedKey = "";
+  function renderSpawns() {
+    const val = lastInput.value;
+    if (!val) { spawnsEl.innerHTML = '<div class="empty">Enter the last spawn time above.</div>'; renderedKey = "empty"; return; }
+    const last = new Date(val);
+    if (isNaN(last.getTime())) { spawnsEl.innerHTML = '<div class="empty">Invalid date.</div>'; renderedKey = "invalid"; return; }
+
+    const now = new Date();
+    // First spawn strictly after now
+    const elapsed = now.getTime() - last.getTime();
+    let k = Math.floor(elapsed / INTERVAL_MS) + 1;
+    if (k < 1) k = 1;
+    const next1 = new Date(last.getTime() + k * INTERVAL_MS);
+    const next2 = new Date(last.getTime() + (k + 1) * INTERVAL_MS);
+
+    // Rebuild cards only when the target times change; otherwise just tick the countdowns.
+    const key = next1.getTime() + "|" + next2.getTime();
+    if (key !== renderedKey) {
+      renderedKey = key;
+      spawnsEl.innerHTML =
+        spawnCard("Next spawn", "Next Talking Wall", next1, now, true) +
+        spawnCard("Following spawn", "Following Talking Wall", next2, now, false);
+    } else {
+      updateCountdowns(now);
+    }
+  }
+
+  function updateCountdowns(now) {
+    const cards = spawnsEl.querySelectorAll(".spawn");
+    for (let i = 0; i < cards.length; i++) {
+      const unix = parseInt(cards[i].getAttribute("data-unix"), 10);
+      if (isNaN(unix)) continue;
+      const rel = cards[i].querySelector(".rel");
+      if (rel) rel.textContent = "in " + fmtCountdown(unix * 1000 - now.getTime());
+    }
+  }
+
+  function spawnCard(label, copyLabel, date, now, isNext) {
+    const rel = fmtCountdown(date.getTime() - now.getTime());
+    const unix = Math.floor(date.getTime() / 1000);
+    return '<div class="spawn' + (isNext ? ' next' : '') + '" role="button" tabindex="0"' +
+      ' data-unix="' + unix + '" data-copylabel="' + copyLabel + '"' +
+      ' title="Click to copy a Discord message with a relative timestamp">' +
+      '<div class="when-label">' + label + '</div>' +
+      '<div class="abs">' + fmtAbs(date) + '</div>' +
+      '<div class="rel">in ' + rel + '</div>' +
+      '<div class="copy-hint">&#128203; Click to copy Discord time</div>' +
+      '</div>';
+  }
+
+  const toastEl = document.getElementById("toast");
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    // Fallback for non-secure contexts
+    return new Promise(function (resolve, reject) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        resolve();
+      } catch (e) { reject(e); }
+    });
+  }
+
+  function handleSpawnCopy(card) {
+    const unix = card.getAttribute("data-unix");
+    const copyLabel = card.getAttribute("data-copylabel");
+    if (!unix) return;
+    const message = copyLabel + ": <t:" + unix + ":F>";
+    copyText(message).then(
+      function () { showToast("Copied: " + message); },
+      function () { showToast("Copy failed \u2014 select and copy manually"); }
+    );
+  }
+
+  spawnsEl.addEventListener("click", function (e) {
+    const card = e.target.closest(".spawn");
+    if (card) handleSpawnCopy(card);
+  });
+  spawnsEl.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const card = e.target.closest(".spawn");
+    if (card) { e.preventDefault(); handleSpawnCopy(card); }
+  });
+
+  nowBtn.addEventListener("click", function () {
+    lastInput.value = toLocalInputValue(new Date());
+    renderSpawns();
+  });
+  lastInput.addEventListener("input", renderSpawns);
+  lastInput.value = toLocalInputValue(new Date());
+  renderSpawns();
+  setInterval(renderSpawns, 1000);
+
+  // ---------- Question finder ----------
+  const searchEl = document.getElementById("search");
+  const qlistEl = document.getElementById("qlist");
+  const statsEl = document.getElementById("stats");
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function highlight(text, term) {
+    const safe = escapeHtml(text);
+    if (!term) return safe;
+    const re = new RegExp("(" + term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+    return safe.replace(re, "<mark>$1</mark>");
+  }
+
+  function renderList() {
+    const term = searchEl.value.trim();
+    const lower = term.toLowerCase();
+    const matches = term ? DATA.filter((d) => d.q.toLowerCase().includes(lower)) : DATA;
+
+    statsEl.textContent = term
+      ? matches.length + " of " + DATA.length + " questions match \u201c" + term + "\u201d"
+      : DATA.length + " questions total";
+
+    if (matches.length === 0) {
+      qlistEl.innerHTML = '<div class="empty">No matching questions.</div>';
+      return;
+    }
+
+    const html = matches.map(function (d) {
+      const ok = d.correct;
+      const badge = ok
+        ? '<span class="badge ok" title="Correct">&#9679;</span>'
+        : '<span class="badge no" title="Not correct">&#10007;</span>';
+      const ans = ok
+        ? '<span class="ans ok">Correct</span>'
+        : '<span class="ans no">Not correct</span>';
+      return '<div class="qitem">' + badge +
+        '<span class="qtext">' + highlight(d.q, term) + ans + '</span></div>';
+    }).join("");
+    qlistEl.innerHTML = html;
+  }
+
+  searchEl.addEventListener("input", renderList);
+  renderList();
+})();
+</script>
+</body>
+</html>
